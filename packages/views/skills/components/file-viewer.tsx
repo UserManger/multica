@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import YAML from "yaml";
 import { Pencil, Eye } from "lucide-react";
 import { Button } from "@multica/ui/components/ui/button";
 import { Textarea } from "@multica/ui/components/ui/textarea";
@@ -17,7 +18,7 @@ function isMarkdown(path: string) {
 // ---------------------------------------------------------------------------
 
 interface Frontmatter {
-  [key: string]: string;
+  [key: string]: unknown;
 }
 
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
@@ -31,32 +32,30 @@ function parseFrontmatter(raw: string): {
 
   const yamlBlock = match[1]!;
   const body = raw.slice(match[0].length);
-  const frontmatter: Frontmatter = {};
 
-  for (const line of yamlBlock.split("\n")) {
-    const idx = line.indexOf(":");
-    if (idx === -1) continue;
-    const key = line.slice(0, idx).trim();
-    let value = line.slice(idx + 1).trim();
-    // Strip surrounding quotes
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    if (key) frontmatter[key] = value;
+  try {
+    const parsed = YAML.parse(yamlBlock) as Frontmatter;
+    return {
+      frontmatter: Object.keys(parsed).length > 0 ? parsed : null,
+      body,
+    };
+  } catch {
+    // Fallback: return empty frontmatter if YAML parsing fails
+    return { frontmatter: null, body: raw };
   }
-
-  return {
-    frontmatter: Object.keys(frontmatter).length > 0 ? frontmatter : null,
-    body,
-  };
 }
 
 // ---------------------------------------------------------------------------
 // Frontmatter display
 // ---------------------------------------------------------------------------
+
+function formatFrontmatterValue(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  // For arrays and objects, use JSON representation
+  return JSON.stringify(value);
+}
 
 function FrontmatterCard({ data }: { data: Frontmatter }) {
   return (
@@ -67,7 +66,7 @@ function FrontmatterCard({ data }: { data: Frontmatter }) {
             <span className="shrink-0 font-medium text-muted-foreground min-w-[80px]">
               {key}
             </span>
-            <span className="text-foreground">{value}</span>
+            <span className="text-foreground">{formatFrontmatterValue(value)}</span>
           </div>
         ))}
       </div>

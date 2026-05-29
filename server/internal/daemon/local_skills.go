@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 )
 
 const (
@@ -124,6 +126,11 @@ func relativizeHomePath(path string) string {
 	return filepath.ToSlash(path)
 }
 
+type skillFrontmatter struct {
+	Name        string `yaml:"name"`
+	Description string `yaml:"description"`
+}
+
 func parseLocalSkillFrontmatter(content string) (name, description string) {
 	if !strings.HasPrefix(content, "---") {
 		return "", ""
@@ -133,15 +140,12 @@ func parseLocalSkillFrontmatter(content string) (name, description string) {
 		return "", ""
 	}
 	frontmatter := content[3 : 3+end]
-	for _, line := range strings.Split(frontmatter, "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "name:") {
-			name = strings.Trim(strings.TrimSpace(strings.TrimPrefix(line, "name:")), "\"'")
-		} else if strings.HasPrefix(line, "description:") {
-			description = strings.Trim(strings.TrimSpace(strings.TrimPrefix(line, "description:")), "\"'")
-		}
+
+	var fm skillFrontmatter
+	if err := yaml.Unmarshal([]byte(frontmatter), &fm); err != nil {
+		return "", ""
 	}
-	return name, description
+	return fm.Name, fm.Description
 }
 
 func readLocalSkillMainFile(skillDir string) (string, error) {
